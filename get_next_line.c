@@ -5,110 +5,96 @@
 /*                                                    +:+ +:+         +:+     */
 /*   By: jopajuel <jopajuel@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2026/02/09 12:09:01 by jopajuel          #+#    #+#             */
-/*   Updated: 2026/02/09 16:48:28 by jopajuel         ###   ########.fr       */
+/*   Created: 2026/02/18 09:33:55 by jopajuel          #+#    #+#             */
+/*   Updated: 2026/02/18 09:33:57 by jopajuel         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "get_next_line.h"
-#include <stdio.h>
 
-static char	*ft_get_storage(int fd, char *all_data)
+char	*ft_free(char **str)
 {
-	int		len_read;
-	char	*folder;
-
-	folder = malloc(sizeof(char) * BUFFER_SIZE + 1);
-	if (!folder)
-		return (NULL);
-	len_read = 1;
-	while (!(ft_strchr(all_data, '\n')) && len_read != 0)
-	{
-		len_read = read(fd, folder, BUFFER_SIZE);
-		if (len_read == -1)
-		{
-			free(folder);
-			free(all_data);
-			return (NULL);
-		}
-		folder[len_read] = '\0';
-		all_data = ft_strjoin(all_data, folder);
-	}
-	free(folder);
-	return (all_data);
+	free(*str);
+	*str = NULL;
+	return (NULL);
 }
 
-static char	*ft_get_line(char *all_data)
+char	*clean_storage(char *storage)
 {
-	int		i;
-	char	*line;
+	char	*new_storage;
+	char	*ptr;
+	int		len;
 
-	if (!all_data || !all_data[0])
+	ptr = ft_strchr(storage, '\n');
+	if (!ptr)
+	{
+		new_storage = NULL;
+		return (ft_free(&storage));
+	}
+	else
+		len = (ptr - storage) + 1;
+	if (!storage[len])
+		return (ft_free(&storage));
+	new_storage = ft_substr(storage, len, ft_strlen(storage) - len);
+	ft_free(&storage);
+	if (!new_storage)
 		return (NULL);
-	i = 0;
-	while (all_data[i] && all_data[i] != '\n')
-		i++;
-	line = malloc(sizeof(char) * (i + 2));
+	return (new_storage);
+}
+
+char	*new_line(char *storage)
+{
+	char	*line;
+	char	*ptr;
+	int		len;
+
+	ptr = ft_strchr(storage, '\n');
+	len = (ptr - storage) + 1;
+	line = ft_substr(storage, 0, len);
 	if (!line)
 		return (NULL);
-	i = 0;
-	while (all_data[i] != '\n' && all_data[i])
-	{
-		line[i] = all_data[i];
-		i++;
-	}
-	if (all_data[i] == '\n')
-	{
-		line[i] = all_data[i];
-		i++;
-	}
-	line[i] = '\0';
 	return (line);
 }
 
-static char	*ft_clean(char *all_data)
+char	*readbuf(int fd, char *storage)
 {
-	int		i;
-	char	*buff;
-	int		j;
+	int		rid;
+	char	*buffer;
 
-	if (!all_data)
-		return (NULL);
-	i = 0;
-	while (all_data[i] != '\n' && all_data[i])
-		i++;
-	if (!all_data[i])
+	rid = 1;
+	buffer = malloc(sizeof(char) * (BUFFER_SIZE + 1));
+	if (!buffer)
+		return (ft_free(&storage));
+	buffer[0] = '\0';
+	while (rid > 0 && !ft_strchr(buffer, '\n'))
 	{
-		free(all_data);
-		return (NULL);
+		rid = read (fd, buffer, BUFFER_SIZE);
+		if (rid > 0)
+		{
+			buffer[rid] = '\0';
+			storage = ft_strjoin(storage, buffer);
+		}
 	}
-	buff = malloc(sizeof(char) * (ft_strlen(all_data) - i + 1));
-	if (!buff)
-		return (NULL);
-	j = 0;
-	while (all_data[++i])
-		buff[j++] = all_data[i];
-	buff[j] = '\0';
-	free(all_data);
-	return (buff);
+	free(buffer);
+	if (rid == -1)
+		return (ft_free(&storage));
+	return (storage);
 }
 
 char	*get_next_line(int fd)
 {
-	static char	*all_data;
+	static char	*storage;
 	char		*line;
 
-	if (fd < 0 || BUFFER_SIZE <= 0 || (read(fd, 0, 0) < 0))
-	{
-		if (all_data)
-		{
-			free(all_data);
-			all_data = NULL;
-			return (NULL);
-		}
-	}
-	all_data = ft_get_storage(fd, all_data);
-	line = ft_get_line(all_data);
-	all_data = ft_clean(all_data);
+	if (fd < 0)
+		return (NULL);
+	if ((storage && !ft_strchr(storage, '\n')) || !storage)
+		storage = readbuf (fd, storage);
+	if (!storage)
+		return (NULL);
+	line = new_line(storage);
+	if (!line)
+		return (ft_free(&storage));
+	storage = clean_storage(storage);
 	return (line);
 }
